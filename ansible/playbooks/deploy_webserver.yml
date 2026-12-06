@@ -1,0 +1,72 @@
+---
+- name: Deploy Apache Web Server
+  hosts: web_servers
+  become: yes
+
+  tasks:
+
+    - name: Update Ubuntu package repository
+      apt:
+        update_cache: yes
+        cache_valid_time: 3600
+
+    - name: Install Apache web server
+      apt:
+        name: apache2
+        state: present
+
+    - name: Configure Apache to listen on port 8080
+      lineinfile:
+        path: /etc/apache2/ports.conf
+        regexp: '^Listen 80$'
+        line: 'Listen 8080'
+
+    - name: Configure Apache virtual host port
+      lineinfile:
+        path: /etc/apache2/sites-available/000-default.conf
+        regexp: '^<VirtualHost \*:80>'
+        line: '<VirtualHost *:8080>'
+
+    - name: Configure Apache document root
+      lineinfile:
+        path: /etc/apache2/sites-available/000-default.conf
+        regexp: '^\s*DocumentRoot'
+        line: 'DocumentRoot /var/www/devops-site'
+
+    - name: Create project website directory
+      file:
+        path: /var/www/devops-site
+        state: directory
+        owner: www-data
+        group: www-data
+        mode: '0755'
+
+    - name: Deploy custom website homepage
+      copy:
+        content: |
+          <!DOCTYPE html>
+          <html>
+          <head>
+              <title>DevOps Automation Project</title>
+          </head>
+          <body>
+              <h1>Welcome to Our DevOps Project!</h1>
+              <h2>Apache Web Server Successfully Deployed</h2>
+              <p>Deployed using Ansible Automation.</p>
+              <p>Managed using Puppet and monitored using Nagios.</p>
+          </body>
+          </html>
+        dest: /var/www/devops-site/index.html
+        owner: www-data
+        group: www-data
+        mode: '0644'
+
+    - name: Validate Apache configuration
+      command: apache2ctl configtest
+      changed_when: false
+
+    - name: Start and enable Apache service
+      service:
+        name: apache2
+        state: started
+        enabled: yes
